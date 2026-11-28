@@ -65,7 +65,9 @@
       note.className = "course-badge";
       const entitlement = (grants || []).find(g => g.course_id === course.id && (!g.expires_at || new Date(g.expires_at) > current));
       if (entitlement?.payment_mode === "test") {
-        note.textContent = "TEST access recorded — open General Paper practice when available";
+        note.textContent = course.id === "general-paper"
+          ? "TEST access confirmed — 175-question examination available"
+          : "TEST access recorded";
       } else if (entitlement?.payment_mode === "live") {
         note.textContent = "Access recorded — examination content coming later";
       } else {
