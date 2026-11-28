@@ -13,6 +13,68 @@
   const forgot = el("forgot-password");
   const client = window.eliteMockClient;
   let mode = "login";
+  const captchaBox = el("turnstile-box");
+  const captchaStatus = el("turnstile-status");
+  const turnstileSiteKey = window.ELITEMOCK_CONFIG?.turnstileSiteKey;
+  let turnstileId = null;
+  let captchaToken = null;
+
+  function captchaOptions() {
+    if (window.ELITEMOCK_CONFIG?.turnstileRequireToken && !captchaToken) {
+      throw new Error("Please complete the security check before continuing.");
+    }
+    return captchaToken ? { captchaToken } : {};
+  }
+
+  function resetCaptcha() {
+    captchaToken = null;
+    if (window.turnstile && turnstileId !== null) {
+      try {
+        window.turnstile.reset(turnstileId);
+        captchaStatus.textContent = "Complete the security check before your next request.";
+      } catch (e) {
+        console.warn("Turnstile reset was unavailable", e);
+      }
+    }
+  }
+
+  function setupCaptchaPreview() {
+    if (!turnstileSiteKey) return;
+    captchaBox.hidden = false;
+    captchaStatus.textContent = "Loading Cloudflare security check…";
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.onload = () => {
+      try {
+        if (!window.turnstile?.render) throw new Error("Turnstile API was not loaded");
+        turnstileId = window.turnstile.render("#turnstile-widget", {
+          sitekey: turnstileSiteKey,
+          theme: "auto",
+          callback: (token) => {
+            captchaToken = token;
+            captchaStatus.textContent = "Security check complete.";
+          },
+          "expired-callback": () => {
+            captchaToken = null;
+            captchaStatus.textContent = "Security check expired. Complete it again.";
+          },
+          "error-callback": () => {
+            captchaToken = null;
+            captchaStatus.textContent = "Security check could not complete. Refresh and try again.";
+          }
+        });
+        captchaStatus.textContent = "Complete the Cloudflare security check.";
+      } catch (e) {
+        console.error("Turnstile initialization problem", e);
+        captchaStatus.textContent = "Cloudflare security preview could not load. Login remains available during setup.";
+      }
+    };
+    script.onerror = () => {
+      captchaStatus.textContent = "Security check is unavailable. Login remains available during setup.";
+    };
+    document.head.appendChild(script);
+  }
 
   function tell(text, isError = false) {
     message.textContent = text;
@@ -39,6 +101,7 @@
     el("auth-heading").textContent = next === "register" ? "Create your account." : "Welcome back.";
     submit.textContent = next === "register" ? "Create account" : "Sign in";
     forgot.hidden = next !== "login";
+    resetCaptcha();
     tell("");
   }
 
@@ -60,6 +123,8 @@
       return;
     }
   } catch (_) { /* A network error will be shown when the user tries signing in. */ }
+
+  setupCaptchaPreview();
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
@@ -83,20 +148,22 @@
           password: secret,
           options: {
             data: { full_name: fullName },
-            emailRedirectTo: new URL("dashboard.html", location.href).href
+            emailRedirectTo: new URL("dashboard.html", location.href).href,
+            ...captchaOptions()
           }
         });
         if (error) throw error;
         if (data.session) location.replace("./dashboard.html");
         else tell("Check your inbox for a confirmation link. If no email arrives, ask the site administrator to configure an email provider before public registration.");
       } else {
-        const { error } = await client.auth.signInWithPassword({ email: address, password: secret });
+        const { error } = await client.auth.signInWithPassword({ email: address, password: secret, options: captchaOptions() });
         if (error) throw error;
         location.replace("./dashboard.html");
       }
     } catch (error) {
       tell(error.message || "Could not complete the request. Try again.", true);
     } finally {
+      resetCaptcha();
       submit.disabled = false;
     }
   });
@@ -107,13 +174,15 @@
     tell("");
     try {
       const { error } = await client.auth.resetPasswordForEmail(email.value.trim().toLowerCase(), {
-        redirectTo: new URL("reset.html", location.href).href
+        redirectTo: new URL("reset.html", location.href).href,
+        ...captchaOptions()
       });
       if (error) throw error;
       tell("If this account exists, a password-reset email has been requested. Check your inbox.");
     } catch (error) {
       tell(error.message || "Could not request a reset email.", true);
     } finally {
+      resetCaptcha();
       forgot.disabled = false;
     }
   });
