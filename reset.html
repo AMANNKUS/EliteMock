@@ -15,7 +15,7 @@
   <main class="account-main"><div class="account-card">
     <p class="section-tag">ACCOUNT SECURITY</p><h1>Set a new password</h1>
     <p class="account-subtitle">Open this page using the password-reset link from your email.</p>
-    <form id="reset-form"><div class="field"><label for="new-password">New password</label><input id="new-password" type="password" autocomplete="new-password" minlength="8" required /></div><button id="reset-submit" type="submit" class="btn btn-primary account-submit" disabled>Update password</button></form>
+    <form id="reset-form"><div class="field"><label for="new-password">New password</label><input id="new-password" type="password" autocomplete="new-password" minlength="12" required aria-describedby="new-password-rules" /><small id="new-password-rules">At least 12 characters with uppercase and lowercase letters, a number, and a symbol.</small></div><button id="reset-submit" type="submit" class="btn btn-primary account-submit" disabled>Update password</button></form>
     <p id="reset-message" class="form-message" aria-live="polite" role="status">Checking the recovery link…</p>
   </div></main>
 </body>
