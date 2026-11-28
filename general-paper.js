@@ -157,7 +157,21 @@
   }
   submitBtn.addEventListener("click", () => submit(false));
   try {
-    const response = await invoke({ action: "start", course_id: "general-paper" });
+    let response = await invoke({ action: "start", course_id: "general-paper" });
+    if (response.questions?.length && response.questions.length < 175) {
+      const replace = window.confirm(
+        "You have an unfinished pilot examination with " + response.questions.length +
+        " questions. Start a NEW full 175-question examination? " +
+        "Choosing OK will submit the unfinished pilot attempt. Choosing Cancel will resume it."
+      );
+      if (replace) {
+        response = await invoke({
+          action: "start",
+          course_id: "general-paper",
+          restart_full: true
+        });
+      }
+    }
     if (!response.questions?.length) throw new Error("No approved questions have been published.");
     attemptId = response.attempt_id;
     questions = response.questions;
