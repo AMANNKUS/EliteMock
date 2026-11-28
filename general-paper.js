@@ -12,6 +12,7 @@
   const prevBtn = document.getElementById("exam-prev");
   const nextBtn = document.getElementById("exam-next");
   const submitBtn = document.getElementById("exam-submit");
+  const jumpEl = document.getElementById("exam-jump");
   const scoreEl = document.getElementById("exam-score");
   const reviewEl = document.getElementById("exam-review");
   if (!client) { message.textContent = "Supabase is not configured."; return; }
@@ -56,6 +57,11 @@
   function renderQuestion() {
     const q = questions[activeIndex];
     if (!q) return;
+    jumpEl.value = String(activeIndex);
+    for (const opt of jumpEl.options) {
+      const index = Number(opt.value);
+      opt.textContent = "Question " + (index + 1) + (answers[questions[index]?.id] ? " ✓" : " — not answered");
+    }
     progressEl.textContent = "Question " + (activeIndex + 1) + " of " + questions.length +
       " · " + Object.keys(answers).length + " saved";
     barEl.style.width = String(((activeIndex + 1) / questions.length) * 100) + "%";
@@ -96,6 +102,13 @@
     prevBtn.disabled = activeIndex === 0;
     nextBtn.disabled = activeIndex === questions.length - 1;
   }
+  jumpEl.addEventListener("change", () => {
+    const chosen = Number(jumpEl.value);
+    if (Number.isInteger(chosen) && chosen >= 0 && chosen < questions.length) {
+      activeIndex = chosen;
+      renderQuestion();
+    }
+  });
   prevBtn.addEventListener("click", () => {
     if (activeIndex > 0) { activeIndex--; renderQuestion(); }
   });
@@ -149,6 +162,13 @@
     attemptId = response.attempt_id;
     questions = response.questions;
     answers = response.saved_answers || {};
+    jumpEl.replaceChildren();
+    for (let i = 0; i < questions.length; i++) {
+      const option = document.createElement("option");
+      option.value = String(i);
+      option.textContent = "Question " + (i + 1);
+      jumpEl.append(option);
+    }
     deadline = Date.now() + Math.max(0, Number(response.remaining_seconds) || 0) * 1000;
     examArea.hidden = false;
     notify("Your General Paper TEST quiz is ready. Answers are saved automatically.");
