@@ -27,6 +27,15 @@
     nameField.hidden = next !== "register";
     nameInput.required = next === "register";
     password.autocomplete = next === "register" ? "new-password" : "current-password";
+    // The stricter rule applies to NEW passwords, not existing student sign-ins.
+    if (next === "register") {
+      password.minLength = 12;
+      password.placeholder = "12+ characters, mixed case, number and symbol";
+    } else {
+      password.removeAttribute("minlength");
+      password.placeholder = "Enter your password";
+    }
+    el("password-hint").hidden = next !== "register";
     el("auth-heading").textContent = next === "register" ? "Create your account." : "Welcome back.";
     submit.textContent = next === "register" ? "Create account" : "Sign in";
     forgot.hidden = next !== "login";
@@ -42,6 +51,7 @@
 
   loginTab.addEventListener("click", () => setMode("login"));
   registerTab.addEventListener("click", () => setMode("register"));
+  setMode("login");
 
   try {
     const { data: { user } } = await client.auth.getUser();
@@ -61,6 +71,13 @@
       if (mode === "register") {
         const fullName = nameInput.value.trim().replace(/\s+/g, " ");
         if (fullName.length < 2) throw new Error("Please provide your full name.");
+        if (secret.length < 12 ||
+            !/[a-z]/.test(secret) ||
+            !/[A-Z]/.test(secret) ||
+            !/[0-9]/.test(secret) ||
+            !/[^A-Za-z0-9]/.test(secret)) {
+          throw new Error("Choose a password with at least 12 characters, upper- and lowercase letters, a number and a symbol.");
+        }
         const { data, error } = await client.auth.signUp({
           email: address,
           password: secret,
