@@ -12,8 +12,17 @@
   tell("Enter a new password. This link can only be used while your recovery session is valid.");
   form.addEventListener("submit", async ev => {
     ev.preventDefault();
+    const newPassword = document.getElementById("new-password").value;
+    if (newPassword.length < 12 ||
+        !/[a-z]/.test(newPassword) ||
+        !/[A-Z]/.test(newPassword) ||
+        !/[0-9]/.test(newPassword) ||
+        !/[^A-Za-z0-9]/.test(newPassword)) {
+      tell("Your new password needs at least 12 characters, upper- and lowercase letters, a number and a symbol.");
+      return;
+    }
     submit.disabled = true;
-    const { error: updateError } = await client.auth.updateUser({ password: document.getElementById("new-password").value });
+    const { error: updateError } = await client.auth.updateUser({ password: newPassword });
     if (updateError) { tell(updateError.message); submit.disabled = false; return; }
     tell("Password updated. You can now open your student dashboard.");
     const a = document.createElement("a"); a.href = "./dashboard.html"; a.className = "btn btn-primary"; a.textContent = "Go to dashboard";
