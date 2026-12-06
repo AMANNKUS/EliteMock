@@ -66,12 +66,12 @@
       const entitlement = (grants || []).find(g => g.course_id === course.id && (!g.expires_at || new Date(g.expires_at) > current));
       if (entitlement?.payment_mode === "test") {
         note.textContent = course.id === "general-paper"
-          ? "TEST access confirmed — 175-question examination available"
+          ? "TEST access confirmed — Set 1 ready (175 questions); Sets 2–3 in preparation"
           : "TEST access recorded";
       } else if (entitlement?.payment_mode === "live") {
-        note.textContent = course.id === "general-paper" ? "Paid access confirmed — 175-question examination available" : "Paid access recorded";
+        note.textContent = course.id === "general-paper" ? "General Paper paid access — Set 1 ready; Sets 2–3 in preparation" : "Paid access recorded";
       } else {
-        note.textContent = "Paid questions not yet available";
+        note.textContent = course.id === "general-paper" ? "General Paper locked — separate course purchase required" : "Locked — separate course purchase required (coming soon)";
       }
       item.append(heading, description, note);
       if (course.id === "general-paper" && entitlement?.payment_mode === "test") {
@@ -84,8 +84,8 @@
       if (course.id === "general-paper" && entitlement?.payment_mode === "live") {
         const link = document.createElement("a");
         link.className = "btn btn-primary";
-        link.href = "./general-paper-live.html";
-        link.textContent = "Open General Paper";
+        link.href = "./general-paper-sets.html";
+        link.textContent = "View General Paper Sets";
         item.append(link);
       }
       if (course.id === "general-paper" && !entitlement) {
