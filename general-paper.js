@@ -19,12 +19,17 @@
   const { data: { user }, error: authError } = await client.auth.getUser();
   if (authError || !user) { location.replace("./auth.html"); return; }
   const requestedSet = new URLSearchParams(location.search).get("set") || "general-paper-set-1";
-  if (!/^general-paper-set-[123]$/.test(requestedSet)) {
-    message.textContent = "Invalid practice set. Select Set 1 or Set 2 from your dashboard.";
+  if (!/^(?:general-paper-set-[123]|medical-nursing-set-2)$/.test(requestedSet)) {
+    message.textContent = "Invalid practice set. Select an available set from your dashboard.";
     return;
   }
   const title = document.getElementById("test-set-heading");
-  if (title) title.textContent = "General Paper — Set " + requestedSet.slice(-1);
+  const isMedicalNursing = requestedSet === "medical-nursing-set-2";
+  const courseId = isMedicalNursing ? "medical-nursing" : "general-paper";
+  const courseTitle = isMedicalNursing ? "Medical Nursing" : "General Paper";
+  const examTitle = courseTitle + " — Set " + requestedSet.slice(-1);
+  if (title) title.textContent = examTitle;
+  document.title = examTitle + " | EliteMock";
 
   let attemptId = null;
   let questions = [];
@@ -46,7 +51,7 @@
     message.classList.toggle("error", failed);
   };
   async function invoke(body) {
-    const { data, error } = await client.functions.invoke("elite-quiz", { body });
+    const { data, error } = await client.functions.invoke("elite-quiz", { body: { ...body, course_id: courseId } });
     if (error) {
       let details;
       try { if (error.context?.json) details = (await error.context.json()).error; } catch (_) {}
@@ -164,7 +169,7 @@
   }
   submitBtn.addEventListener("click", () => submit(false));
   try {
-    let response = await invoke({ action: "start", course_id: "general-paper", set_id: requestedSet });
+    let response = await invoke({ action: "start", set_id: requestedSet });
     if (requestedSet === "general-paper-set-1" && response.questions?.length && response.questions.length < 175) {
       const replace = window.confirm(
         "You have an unfinished pilot examination with " + response.questions.length +
@@ -174,7 +179,6 @@
       if (replace) {
         response = await invoke({
           action: "start",
-          course_id: "general-paper",
           restart_full: true,
           set_id: requestedSet
         });
@@ -193,7 +197,7 @@
     }
     deadline = Date.now() + Math.max(0, Number(response.remaining_seconds) || 0) * 1000;
     examArea.hidden = false;
-    notify("Your General Paper TEST quiz is ready. Answers are saved automatically.");
+    notify("Your " + courseTitle + " TEST quiz is ready. Answers are saved automatically.");
     renderQuestion();
     if (updateTimer() <= 0) {
       submit(true);
