@@ -66,10 +66,10 @@
       const entitlement = (grants || []).find(g => g.course_id === course.id && (!g.expires_at || new Date(g.expires_at) > current));
       if (entitlement?.payment_mode === "test") {
         note.textContent = course.id === "general-paper"
-          ? "TEST access confirmed — Sets 1 and 2 ready (175 questions each); Set 3 in preparation"
+          ? "TEST access confirmed — all 3 General Paper sets ready (175 questions each)"
           : "TEST access recorded";
       } else if (entitlement?.payment_mode === "live") {
-        note.textContent = course.id === "general-paper" ? "General Paper paid access — Sets 1 and 2 ready; Set 3 in preparation" : "Paid access recorded";
+        note.textContent = course.id === "general-paper" ? "General Paper paid access — all 3 sets ready (525 questions)" : "Paid access recorded";
       } else {
         note.textContent = course.id === "general-paper" ? "General Paper locked — separate course purchase required" : "Locked — separate course purchase required (coming soon)";
       }
