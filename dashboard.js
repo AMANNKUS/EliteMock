@@ -69,7 +69,7 @@
           ? "TEST access confirmed — 175-question examination available"
           : "TEST access recorded";
       } else if (entitlement?.payment_mode === "live") {
-        note.textContent = "Access recorded — examination content coming later";
+        note.textContent = course.id === "general-paper" ? "Paid access confirmed — 175-question examination available" : "Paid access recorded";
       } else {
         note.textContent = "Paid questions not yet available";
       }
@@ -79,6 +79,13 @@
         link.className = "btn btn-primary";
         link.href = "./general-paper.html";
         link.textContent = "Open General Paper TEST Quiz";
+        item.append(link);
+      }
+      if (course.id === "general-paper" && entitlement?.payment_mode === "live") {
+        const link = document.createElement("a");
+        link.className = "btn btn-primary";
+        link.href = "./general-paper-live.html";
+        link.textContent = "Open General Paper";
         item.append(link);
       }
       if (course.id === "general-paper" && !entitlement) {
