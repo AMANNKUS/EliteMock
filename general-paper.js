@@ -18,6 +18,13 @@
   if (!client) { message.textContent = "Supabase is not configured."; return; }
   const { data: { user }, error: authError } = await client.auth.getUser();
   if (authError || !user) { location.replace("./auth.html"); return; }
+  const requestedSet = new URLSearchParams(location.search).get("set") || "general-paper-set-1";
+  if (!/^general-paper-set-[123]$/.test(requestedSet)) {
+    message.textContent = "Invalid practice set. Select Set 1 or Set 2 from your dashboard.";
+    return;
+  }
+  const title = document.getElementById("test-set-heading");
+  if (title) title.textContent = "General Paper — Set " + requestedSet.slice(-1);
 
   let attemptId = null;
   let questions = [];
@@ -157,8 +164,8 @@
   }
   submitBtn.addEventListener("click", () => submit(false));
   try {
-    let response = await invoke({ action: "start", course_id: "general-paper" });
-    if (response.questions?.length && response.questions.length < 175) {
+    let response = await invoke({ action: "start", course_id: "general-paper", set_id: requestedSet });
+    if (requestedSet === "general-paper-set-1" && response.questions?.length && response.questions.length < 175) {
       const replace = window.confirm(
         "You have an unfinished pilot examination with " + response.questions.length +
         " questions. Start a NEW full 175-question examination? " +
@@ -168,7 +175,8 @@
         response = await invoke({
           action: "start",
           course_id: "general-paper",
-          restart_full: true
+          restart_full: true,
+          set_id: requestedSet
         });
       }
     }
