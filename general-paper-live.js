@@ -166,7 +166,7 @@
   submitBtn.addEventListener("click", () => submit(false));
   try {
     let response = await invoke({ action: "start", course_id: "general-paper", set_id: requestedSet });
-    if (response.questions?.length && response.questions.length < 175) {
+    if (requestedSet === "general-paper-set-1" && response.questions?.length && response.questions.length < 175) {
       const replace = window.confirm(
         "You have an unfinished pilot examination with " + response.questions.length +
         " questions. Start a NEW full 175-question examination? " +
