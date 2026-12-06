@@ -66,10 +66,10 @@
       const entitlement = (grants || []).find(g => g.course_id === course.id && (!g.expires_at || new Date(g.expires_at) > current));
       if (entitlement?.payment_mode === "test") {
         note.textContent = course.id === "general-paper"
-          ? "TEST access confirmed — Set 1 ready (175 questions); Sets 2–3 in preparation"
+          ? "TEST access confirmed — Sets 1 and 2 ready (175 questions each); Set 3 in preparation"
           : "TEST access recorded";
       } else if (entitlement?.payment_mode === "live") {
-        note.textContent = course.id === "general-paper" ? "General Paper paid access — Set 1 ready; Sets 2–3 in preparation" : "Paid access recorded";
+        note.textContent = course.id === "general-paper" ? "General Paper paid access — Sets 1 and 2 ready; Set 3 in preparation" : "Paid access recorded";
       } else {
         note.textContent = course.id === "general-paper" ? "General Paper locked — separate course purchase required" : "Locked — separate course purchase required (coming soon)";
       }
@@ -77,8 +77,8 @@
       if (course.id === "general-paper" && entitlement?.payment_mode === "test") {
         const link = document.createElement("a");
         link.className = "btn btn-primary";
-        link.href = "./general-paper.html";
-        link.textContent = "Open General Paper TEST Quiz";
+        link.href = "./general-paper-sets.html";
+        link.textContent = "View General Paper TEST Sets";
         item.append(link);
       }
       if (course.id === "general-paper" && entitlement?.payment_mode === "live") {
