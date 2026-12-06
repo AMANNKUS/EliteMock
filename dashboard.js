@@ -108,16 +108,18 @@
       }
       if (course.id === "medical-nursing" && checkoutMode === "test") {
         note.textContent = entitlement?.payment_mode === "test"
-          ? "TEST access confirmed — Set 2 ready (180 questions)"
-          : "Set 2 ready (180 questions) — separate TEST checkout required";
+          ? "TEST access confirmed — Sets 1 and 2 ready (361 questions)"
+          : "Sets 1 and 2 ready (361 questions) — Medical Nursing TEST checkout required";
       }
       item.append(heading, description, note);
       if (course.id === "medical-nursing" && checkoutMode === "test" && entitlement?.payment_mode === "test") {
-        const link = document.createElement("a");
-        link.className = "btn btn-primary";
-        link.href = "./general-paper.html?set=medical-nursing-set-2";
-        link.textContent = "Open Medical Nursing Set 2";
-        item.append(link);
+        for (const setNumber of [1, 2]) {
+          const link = document.createElement("a");
+          link.className = "btn btn-primary";
+          link.href = "./general-paper.html?set=medical-nursing-set-" + setNumber;
+          link.textContent = "Open Medical Nursing Set " + setNumber;
+          item.append(link);
+        }
       }
       if (course.id === "general-paper" && entitlement?.payment_mode === "test") {
         const link = document.createElement("a");
