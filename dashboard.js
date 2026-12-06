@@ -26,10 +26,38 @@
   document.getElementById("student-email").textContent = user.email || "";
   if (profileResult.error) tell("Signed in, but profile name could not be loaded.");
 
+
+  // Server-controlled launch mode; closed on any configuration error.
+  let checkoutMode = "closed";
+  try {
+    const { data: modeData, error: modeError } =
+      await client.functions.invoke("elite-payment-mode", { body: {} });
+    if (!modeError && ["test","live","closed"].includes(modeData?.mode)) {
+      checkoutMode = modeData.mode;
+    }
+  } catch { checkoutMode = "closed"; }
+
+  const banner = document.getElementById("payment-banner-description");
+  if (banner) {
+    banner.textContent = checkoutMode === "test"
+      ? "TEST payments only — no real charges. General Paper includes 3 sets of 175 questions (525 total). Other courses require separate purchases."
+      : checkoutMode === "live"
+      ? "General Paper includes 3 sets of 175 questions (525 total). One GH₵15 purchase grants access to General Paper only. Other courses require separate purchases."
+      : "New purchases are temporarily unavailable. Existing LIVE course access is unaffected. General Paper has 3 published sets.";
+  }
+  if (checkoutMode === "closed") {
+    tell("New checkout is not available yet. Course access can still be viewed below.");
+  }
+
   async function confirmCallback() {
     const params = new URLSearchParams(location.search);
     const reference = params.get("reference") || params.get("trxref");
     if (!reference) return;
+    if (/^EMLIVE-[0-9a-f-]{36}$/i.test(reference)) {
+      location.replace("./live-return.html?reference=" + encodeURIComponent(reference));
+      return;
+    }
+    if (!/^EMTEST-[0-9a-f-]{36}$/i.test(reference)) return;
     history.replaceState({}, "", "./dashboard.html");
     tell("Checking your TEST payment with Paystack…");
     const { data, error } = await client.functions.invoke("elite-checkout", { body: { action: "confirm", reference } });
@@ -45,7 +73,7 @@
   async function refreshCourses() {
     const [{ data: courses, error: coursesError }, { data: grants, error: grantsError }] = await Promise.all([
       client.from("courses").select("id,title,description,status").order("sort_order"),
-      client.from("entitlements").select("course_id,expires_at,payment_mode")
+      client.from("entitlements").select("course_id,starts_at,expires_at,payment_mode")
     ]);
     list.replaceChildren();
     if (coursesError || grantsError) {
@@ -63,7 +91,12 @@
       description.textContent = course.description || "";
       const note = document.createElement("span");
       note.className = "course-badge";
-      const entitlement = (grants || []).find(g => g.course_id === course.id && (!g.expires_at || new Date(g.expires_at) > current));
+      const entitlement = (grants || []).find(g =>
+        g.course_id === course.id &&
+        (!g.starts_at || new Date(g.starts_at) <= current) &&
+        (!g.expires_at || new Date(g.expires_at) > current) &&
+        (g.payment_mode === "live" || (g.payment_mode === "test" && checkoutMode === "test"))
+      );
       if (entitlement?.payment_mode === "test") {
         note.textContent = course.id === "general-paper"
           ? "TEST access confirmed — all 3 General Paper sets ready (175 questions each)"
@@ -88,31 +121,76 @@
         link.textContent = "View General Paper Sets";
         item.append(link);
       }
-      if (course.id === "general-paper" && !entitlement) {
+      if (course.id === "general-paper" && !entitlement && checkoutMode !== "closed") {
+        const isLive = checkoutMode === "live";
         const price = document.createElement("p");
-        price.textContent = "GH₵15.00 TEST checkout · no real payment";
-        const pay = document.createElement("button");
-        pay.type = "button";
-        pay.className = "btn btn-primary";
-        pay.textContent = "Simulate GH₵15 payment";
-        pay.addEventListener("click", async () => {
-          pay.disabled = true;
-          tell("Preparing secure TEST checkout…");
-          const { data, error } = await client.functions.invoke("elite-checkout", { body: { action: "start", course_id: "general-paper" } });
-          if (error || !data?.authorization_url) {
-            tell("Unable to create checkout. Confirm that the database SQL, Paystack test secret and Edge Function have been deployed. " + (data?.error || ""));
-            pay.disabled = false;
-            return;
+        price.textContent = isLive
+          ? "GH₵15.00 — one purchase covers all 3 General Paper sets"
+          : "GH₵15.00 TEST checkout · no real payment";
+        item.append(price);
+
+        // Avoid repeat charges for recent pending real-money transactions.
+        let pendingLive = null;
+        if (isLive) {
+          const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+          const { data: pending, error: pendingError } = await client.from("elitemock_orders")
+            .select("paystack_reference,created_at")
+            .eq("course_id", "general-paper")
+            .eq("payment_mode", "live")
+            .eq("status", "pending")
+            .gte("created_at", cutoff)
+            .order("created_at", { ascending: false })
+            .limit(1);
+          if (pendingError) {
+            const warning = document.createElement("p");
+            warning.textContent = "Unable to check pending payments. Please refresh later or contact support before paying.";
+            item.append(warning);
+            list.append(item);
+            continue;
           }
-          const url = new URL(data.authorization_url);
-          if (url.protocol !== "https:" || !(url.hostname === "checkout.paystack.com" || url.hostname.endsWith(".checkout.paystack.com"))) {
-            tell("Unexpected checkout URL. Payment cancelled for safety.");
-            pay.disabled = false;
-            return;
-          }
-          location.assign(url.href);
-        });
-        item.append(price, pay);
+          pendingLive = pending?.[0] || null;
+        }
+        if (pendingLive) {
+          const warning = document.createElement("p");
+          warning.textContent = "You have a pending Paystack payment. Verify it before paying again.";
+          const check = document.createElement("a");
+          check.className = "btn btn-secondary";
+          check.textContent = "Check pending payment";
+          check.href = "./live-return.html?reference=" + encodeURIComponent(pendingLive.paystack_reference);
+          item.append(warning,check);
+        } else {
+          const pay = document.createElement("button");
+          pay.type = "button";
+          pay.className = "btn btn-primary";
+          pay.textContent = isLive ? "Pay GH₵15 for General Paper" : "Simulate GH₵15 payment";
+          pay.addEventListener("click", async () => {
+            pay.disabled = true;
+            tell(isLive ? "Preparing secure Paystack checkout…" : "Preparing secure TEST checkout…");
+            const functionName = isLive ? "elite-live-checkout" : "elite-checkout";
+            const { data, error } = await client.functions.invoke(functionName, {
+              body: { action: "start", course_id: "general-paper" }
+            });
+            if (error || !data?.authorization_url) {
+              tell("Unable to create checkout. Please try later or contact support. " + (data?.error || ""));
+              pay.disabled = false;
+              return;
+            }
+            try {
+              const url = new URL(data.authorization_url);
+              if (url.protocol !== "https:" ||
+                  !(url.hostname === "checkout.paystack.com" || url.hostname.endsWith(".checkout.paystack.com"))) {
+                tell("Unexpected checkout URL. Payment cancelled for safety.");
+                pay.disabled = false;
+                return;
+              }
+              location.assign(url.href);
+            } catch {
+              tell("Invalid checkout address. Payment cancelled for safety.");
+              pay.disabled = false;
+            }
+          });
+          item.append(pay);
+        }
       }
       list.append(item);
     }
