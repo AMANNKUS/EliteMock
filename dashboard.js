@@ -40,7 +40,7 @@
   const banner = document.getElementById("payment-banner-description");
   if (banner) {
     banner.textContent = checkoutMode === "test"
-      ? "TEST payments only — no real charges. General Paper includes 3 sets of 175 questions (525 total). Other courses require separate purchases."
+      ? "TEST payments only — no real charges. General Paper and Medical Nursing require separate TEST checkouts."
       : checkoutMode === "live"
       ? "General Paper includes 3 sets of 175 questions (525 total). One GH₵15 purchase grants access to General Paper only. Other courses require separate purchases."
       : "New purchases are temporarily unavailable. Existing LIVE course access is unaffected. General Paper has 3 published sets.";
@@ -109,7 +109,7 @@
       if (course.id === "medical-nursing" && checkoutMode === "test") {
         note.textContent = entitlement?.payment_mode === "test"
           ? "TEST access confirmed — Set 2 ready (180 questions)"
-          : "Set 2 — authorised TEST accounts only";
+          : "Set 2 ready (180 questions) — separate TEST checkout required";
       }
       item.append(heading, description, note);
       if (course.id === "medical-nursing" && checkoutMode === "test" && entitlement?.payment_mode === "test") {
@@ -133,7 +133,10 @@
         link.textContent = "View General Paper Sets";
         item.append(link);
       }
-      if (course.id === "general-paper" && !entitlement && checkoutMode !== "closed") {
+      const canStartCheckout = checkoutMode === "test"
+        ? course.id === "general-paper" || course.id === "medical-nursing"
+        : checkoutMode === "live" && course.id === "general-paper";
+      if (canStartCheckout && !entitlement) {
         const isLive = checkoutMode === "live";
         const price = document.createElement("p");
         price.textContent = isLive
@@ -174,13 +177,13 @@
           const pay = document.createElement("button");
           pay.type = "button";
           pay.className = "btn btn-primary";
-          pay.textContent = isLive ? "Pay GH₵15 for General Paper" : "Simulate GH₵15 payment";
+          pay.textContent = isLive ? "Pay GH₵15 for General Paper" : `Simulate GH₵15 payment for ${course.title}`;
           pay.addEventListener("click", async () => {
             pay.disabled = true;
             tell(isLive ? "Preparing secure Paystack checkout…" : "Preparing secure TEST checkout…");
             const functionName = isLive ? "elite-live-checkout" : "elite-checkout";
             const { data, error } = await client.functions.invoke(functionName, {
-              body: { action: "start", course_id: "general-paper" }
+              body: { action: "start", course_id: course.id }
             });
             if (error || !data?.authorization_url) {
               tell("Unable to create checkout. Please try later or contact support. " + (data?.error || ""));
