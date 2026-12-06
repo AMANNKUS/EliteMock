@@ -19,12 +19,12 @@
   const { data: { user }, error: authError } = await client.auth.getUser();
   if (authError || !user) { location.replace("./auth.html"); return; }
   const requestedSet = new URLSearchParams(location.search).get("set") || "general-paper-set-1";
-  if (!/^(?:general-paper-set-[123]|medical-nursing-set-2)$/.test(requestedSet)) {
+  if (!/^(?:general-paper-set-[123]|medical-nursing-set-[12])$/.test(requestedSet)) {
     message.textContent = "Invalid practice set. Select an available set from your dashboard.";
     return;
   }
   const title = document.getElementById("test-set-heading");
-  const isMedicalNursing = requestedSet === "medical-nursing-set-2";
+  const isMedicalNursing = requestedSet.startsWith("medical-nursing-set-");
   const courseId = isMedicalNursing ? "medical-nursing" : "general-paper";
   const courseTitle = isMedicalNursing ? "Medical Nursing" : "General Paper";
   const examTitle = courseTitle + " — Set " + requestedSet.slice(-1);
