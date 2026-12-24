@@ -111,7 +111,16 @@
           ? "TEST access confirmed — Sets 1–3 ready (541 questions)"
           : "Sets 1–3 ready (541 questions) — Medical Nursing TEST checkout required";
       }
+      const surgicalTestAccess = course.id === "surgical-nursing" && checkoutMode === "test" && entitlement?.payment_mode === "test";
+      if (surgicalTestAccess) note.textContent = "TEST access confirmed — Set 1 ready (181 questions)";
       item.append(heading, description, note);
+      if (surgicalTestAccess) {
+        const link = document.createElement("a");
+        link.className = "btn btn-primary";
+        link.href = "./general-paper.html?set=surgical-nursing-set-1";
+        link.textContent = "Open Surgical Nursing Set 1";
+        item.append(link);
+      }
       if (course.id === "medical-nursing" && checkoutMode === "test" && entitlement?.payment_mode === "test") {
         for (const setNumber of [1, 2, 3]) {
           const link = document.createElement("a");
